@@ -1,0 +1,8 @@
+{
+  "name": "@cpt/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "End-to-end type-safe TypeScript client for Captain storefront and content APIs (implemented in Phase 4)",
+  "license": "MIT",
+  "type": "module"
+}

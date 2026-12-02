@@ -1,0 +1,8 @@
+{
+  "name": "@cpt/admin-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unified Captain admin dashboard: React 19 + Vite + Tailwind + shadcn/ui (implemented in Phase 5)",
+  "license": "MIT",
+  "type": "module"
+}

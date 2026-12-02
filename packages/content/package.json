@@ -1,0 +1,32 @@
+{
+  "name": "@cpt/content",
+  "version": "0.1.0",
+  "description": "Opt-in headless CMS engine for Captain: dynamic content types, dynamic zones, i18n and draft/publish (implemented in Phase 2)",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "exports": {
+    ".": {
+      "@cpt/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "@cpt/core": "^0.1.0"
+  },
+  "devDependencies": {
+    "@cpt/core": "*"
+  }
+}

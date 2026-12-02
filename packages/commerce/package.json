@@ -1,0 +1,32 @@
+{
+  "name": "@cpt/commerce",
+  "version": "0.1.0",
+  "description": "Opt-in headless commerce engine for Captain: products, pricing, inventory, carts, checkout and orders (implemented in Phase 3)",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "exports": {
+    ".": {
+      "@cpt/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "@cpt/core": "^0.1.0"
+  },
+  "devDependencies": {
+    "@cpt/core": "*"
+  }
+}

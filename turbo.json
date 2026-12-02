@@ -1,0 +1,33 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "migrations/**", "package.json", "tsconfig*.json"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "inputs": ["src/**", "test/**", "*.ts", "package.json", "tsconfig*.json"],
+      "outputs": []
+    },
+    "test": {
+      "inputs": ["src/**", "test/**", "migrations/**", "vitest.config.ts", "package.json"],
+      "outputs": [],
+      "env": ["CPT_TEST_POSTGRES_URL", "CPT_TEST_REDIS_URL"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "NODE_ENV",
+        "PORT",
+        "HOST",
+        "DATABASE_URL",
+        "REDIS_URL",
+        "LOG_LEVEL",
+        "CPT_*"
+      ]
+    }
+  }
+}

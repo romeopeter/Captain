@@ -1,0 +1,87 @@
+{
+  "name": "@cpt/core",
+  "version": "0.1.0",
+  "description": "Captain micro-kernel: config, dual-dialect database, typed event bus, auth/RBAC, link registry, media storage and module lifecycle",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "exports": {
+    ".": {
+      "@cpt/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./cli": {
+      "@cpt/source": "./src/cli.ts",
+      "types": "./dist/cli.d.ts",
+      "default": "./dist/cli.js"
+    },
+    "./testing": {
+      "@cpt/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "cpt": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate --config drizzle.sqlite.config.ts && drizzle-kit generate --config drizzle.pg.config.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@hono/zod-openapi": "^1.6.3",
+    "@libsql/client": "^0.18.0",
+    "@scalar/hono-api-reference": "^0.12.28",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "jose": "^6.2.19",
+    "pino": "^10.4.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@aws-sdk/client-s3": "^3.0.0",
+    "@electric-sql/pglite": ">=0.2.0",
+    "bullmq": ">=5.0.0",
+    "cloudinary": "^2.0.0",
+    "pg": "^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@aws-sdk/client-s3": {
+      "optional": true
+    },
+    "@electric-sql/pglite": {
+      "optional": true
+    },
+    "bullmq": {
+      "optional": true
+    },
+    "cloudinary": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "@electric-sql/pglite": "^0.6.1",
+    "@types/pg": "^8.23.1",
+    "bullmq": "^6.7.10",
+    "cloudinary": "^2.11.0",
+    "drizzle-kit": "^0.31.11",
+    "pg": "^8.23.1"
+  }
+}

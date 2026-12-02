@@ -1,0 +1,130 @@
+# Captain (CPT)
+
+**Composable, opt-in Content & Commerce (2cMS) for TypeScript.**
+
+Captain is a headless, event-driven modular monolith. One kernel, three products, one config file:
+
+| `cpt.config.ts`                              | You get                                       |
+| -------------------------------------------- | --------------------------------------------- |
+| `modules: { content: true }`                 | A headless CMS                                |
+| `modules: { commerce: true }`                | A headless commerce engine                    |
+| `modules: { content: true, commerce: true }` | A unified 2cMS (`bridge-2cms` auto-activates) |
+
+A disabled module contributes **nothing** to the running process: its package is never loaded, its tables are never migrated, its routes never mount, and its admin UI entries never appear.
+
+> **Status: Phase 1 of 6 complete.** The kernel (`@cpt/core`) is production-grade and fully tested. The content, commerce and bridge packages currently ship their module manifests (toggle + lifecycle wiring); their features land in Phases 2-4. See the [roadmap](#roadmap).
+
+## Quickstart
+
+Requirements: Node.js >= 22.12 (22.18+ recommended), npm 10+.
+
+```bash
+npm install
+npm run dev                         # starts apps/starter on http://localhost:9000 (SQLite, zero config)
+```
+
+Then:
+
+```bash
+curl http://localhost:9000/health
+open http://localhost:9000/docs     # interactive API reference (OpenAPI 3.1 at /openapi.json)
+
+# create the first admin (only allowed while no users exist)
+curl -X POST http://localhost:9000/admin/auth/bootstrap \
+  -H 'content-type: application/json' \
+  -d '{"email":"you@example.com","password":"a long passphrase"}'
+```
+
+Toggle modules without editing code (the starter reads these):
+
+```bash
+CPT_COMMERCE=false npm run dev      # CMS only
+CPT_CONTENT=false  npm run dev      # commerce only
+```
+
+## Monorepo
+
+npm workspaces + Turborepo.
+
+| Package                                    | Purpose                                                                                                                                     | Phase           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| [`@cpt/core`](packages/core)               | Micro-kernel: config, dual-dialect DB, typed events, auth/RBAC, link registry, media storage, webhooks, module lifecycle, HTTP/OpenAPI, CLI | 1 (done)        |
+| [`@cpt/content`](packages/content)         | Opt-in headless CMS                                                                                                                         | 2               |
+| [`@cpt/commerce`](packages/commerce)       | Opt-in headless commerce                                                                                                                    | 3               |
+| [`@cpt/bridge-2cms`](packages/bridge-2cms) | Product to content linking; auto-activates with both                                                                                        | 4               |
+| [`@cpt/sdk`](packages/sdk)                 | Typed storefront/content client                                                                                                             | 4               |
+| [`@cpt/admin-shell`](packages/admin-shell) | React + shadcn/ui admin                                                                                                                     | 5               |
+| [`apps/starter`](apps/starter)             | Ready-to-run application                                                                                                                    | 1, presets in 6 |
+
+```bash
+npm run build        # turbo: build every package (dependency order, cached)
+npm run typecheck    # turbo: tsc --noEmit everywhere
+npm test             # turbo: vitest everywhere
+npm run lint         # biome
+npm run verify       # all of the above
+```
+
+Workspace packages resolve to their TypeScript sources during development and tests (custom `@cpt/source` export condition), so no build step is needed until you deploy.
+
+## Configuration
+
+```ts
+// cpt.config.ts
+import { defineConfig } from '@cpt/core';
+
+export default defineConfig({
+  modules: { content: true, commerce: true },
+  // Everything below is optional:
+  database: { url: process.env.DATABASE_URL }, // file:, libsql:, postgres://, pglite:
+  events: { driver: 'memory' }, // or { driver: 'bullmq' } + REDIS_URL
+  storage: { driver: 'local' }, // or s3 | r2 | cloudinary
+  media: { formats: ['webp'], breakpoints: [320, 768, 1280] },
+});
+```
+
+Precedence: explicit config > environment variable > default.
+
+| Variable         | Default                       | Notes                                              |
+| ---------------- | ----------------------------- | -------------------------------------------------- |
+| `PORT` / `HOST`  | `9000` / `0.0.0.0`            |                                                    |
+| `CPT_PUBLIC_URL` | `http://localhost:$PORT`      | Used for absolute media URLs and OpenAPI servers   |
+| `DATABASE_URL`   | `file:./.cpt/captain.db`      | SQLite via libSQL; `postgres://...` for PostgreSQL |
+| `CPT_JWT_SECRET` | random per process (dev only) | **Required in production**, at least 32 characters |
+| `REDIS_URL`      | (none)                        | Required when `events.driver` is `bullmq`          |
+| `LOG_LEVEL`      | `info`                        | pino levels                                        |
+
+Optional infrastructure for production-like local runs: `docker compose up -d` (PostgreSQL 17 + Redis 7).
+
+## CLI
+
+```bash
+npx cpt start                       # boot and serve (applies pending migrations by default)
+npx cpt migrate                     # apply migrations for core + enabled modules, then exit
+npx cpt user:create --email ops@example.com --role super_admin   # password via CPT_ADMIN_PASSWORD
+```
+
+## Core API surface (Phase 1)
+
+| Area          | Endpoints                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| System        | `GET /health`, `GET /health/live`, `GET /openapi.json`, `GET /docs`, `GET /admin/manifest`             |
+| Auth          | `GET /admin/auth/status`, `POST /admin/auth/bootstrap`, `POST /admin/auth/login`, `GET /admin/auth/me` |
+| Users & roles | `/admin/users`, `/admin/roles`, `GET /admin/permissions`                                               |
+| Media         | `/admin/media` (multipart upload, list, edit, delete), `GET /uploads/*` (local driver)                 |
+| Webhooks      | `/admin/webhooks`, `POST /admin/webhooks/{id}/rotate-secret`, `POST /admin/webhooks/{id}/test`         |
+| Links         | `GET /admin/links`, `GET /admin/links/definitions`                                                     |
+
+Errors are RFC 9457 `application/problem+json`. Webhooks are signed: `X-CPT-Signature: t=<unix>,v1=<hex HMAC-SHA256>`; verify with `verifyWebhookSignature()` from `@cpt/core`.
+
+## Roadmap
+
+1. **Monorepo & `@cpt/core` micro-kernel** (done)
+2. `@cpt/content`: content-type builder, field types, dynamic zones, i18n, draft/publish
+3. `@cpt/commerce`: products, multi-currency pricing, inventory reservation, carts, checkout, orders, payment/fulfilment providers
+4. `@cpt/bridge-2cms` and `@cpt/sdk`
+5. `@cpt/admin-shell` (React 19, Vite, TanStack, Tailwind, shadcn/ui)
+6. Starter presets, cross-mode integration tests, deployment guides (Docker, Railway, Fly.io, VPS)
+
+## License
+
+MIT

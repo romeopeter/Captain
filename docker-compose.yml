@@ -1,0 +1,33 @@
+# Optional infrastructure for production-like local runs.
+# Captain runs without any of this: SQLite + the in-memory event bus are the defaults.
+#   docker compose up -d
+#   DATABASE_URL=postgres://cpt:cpt@localhost:5432/captain CPT_EVENTS_DRIVER=bullmq REDIS_URL=redis://localhost:6379 npm run dev
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cpt
+      POSTGRES_PASSWORD: cpt
+      POSTGRES_DB: captain
+    ports:
+      - "5432:5432"
+    volumes:
+      - cpt-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cpt -d captain"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  cpt-postgres:

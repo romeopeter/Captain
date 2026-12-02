@@ -1,0 +1,29 @@
+MASTER-BUILD-PROMPT--CAPTAIN (CPT).md
+/learn
+diagram.svg
+
+# dependencies
+node_modules/
+
+# build output
+dist/
+*.tsbuildinfo
+.turbo/
+
+# runtime data (local SQLite databases, uploads)
+.cpt/
+uploads/
+*.db
+*.db-shm
+*.db-wal
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs & os
+*.log
+npm-debug.log*
+.DS_Store
+coverage/
