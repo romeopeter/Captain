@@ -9,15 +9,41 @@ import { createQueryClient } from '@/lib/query-client';
 import { sessionStore } from '@/lib/session';
 import { ADMIN, type Mode } from './shared';
 
-/** Signs in against a real server over HTTP (as the login page would). */
+const sessions = new Map<string, Promise<{ token: string; expiresAt: string }>>();
+
+/**
+ * One real sign-in per server per test worker. Each sign-in is a memory-hard scrypt verification
+ * (32 MiB); repeating it in every test made the suite crawl when the whole monorepo's tests run
+ * in parallel. The UI's own sign-in flow is tested separately (auth.test.tsx).
+ */
+export function adminSession(base: string): Promise<{ token: string; expiresAt: string }> {
+  let session = sessions.get(base);
+  if (session === undefined) {
+    session = fetch(`${base}/admin/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ADMIN),
+    }).then(async (response) => {
+      if (!response.ok)
+        throw new Error(`sign-in failed: ${response.status} ${await response.text()}`);
+      return (await response.json()) as { token: string; expiresAt: string };
+    });
+    sessions.set(base, session);
+  }
+  return session;
+}
+
+/** Puts the admin session in the session store, as the login page would. */
 export async function signIn(base: string): Promise<void> {
-  const response = await fetch(`${base}/admin/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(ADMIN),
-  });
-  const { token, expiresAt } = (await response.json()) as { token: string; expiresAt: string };
+  const { token, expiresAt } = await adminSession(base);
   sessionStore.set({ token, expiresAt });
+}
+
+/** Reads the API directly (to confirm what the UI did) with the shared admin session. */
+export async function apiGet<T>(base: string, path: string): Promise<T> {
+  const { token } = await adminSession(base);
+  const response = await fetch(`${base}${path}`, { headers: { authorization: `Bearer ${token}` } });
+  return (await response.json()) as T;
 }
 
 /** Renders the whole admin (router, query client, providers) against one of the test servers. */

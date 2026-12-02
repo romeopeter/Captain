@@ -263,7 +263,7 @@ export class EntryService {
       const type = this.#type(snapshot, apiId);
       const locale = this.#locale(type, options.locale);
       const status = writeStatus(type);
-      const existing = await this.#row(type, documentId, locale, status);
+      const existing = await this.#row(type, documentId, locale, status, { lock: true });
       if (existing === undefined) {
         const exists = await this.#documentExists(type, documentId);
         if (!exists || !type.options.localized) {
@@ -361,7 +361,7 @@ export class EntryService {
       const snapshot = await this.#schema.snapshot();
       const type = this.#draftType(snapshot, apiId);
       const locale = this.#locale(type, options.locale);
-      const draft = await this.#row(type, documentId, locale, 'draft');
+      const draft = await this.#row(type, documentId, locale, 'draft', { lock: true });
       if (draft === undefined)
         throw new NotFoundError(
           `"${apiId}" entry "${documentId}"${localeSuffix(locale)} has no draft.`,
@@ -371,7 +371,7 @@ export class EntryService {
       await this.#assertUnique(type, data, { documentId, locale, status: 'published' });
 
       const now = new Date();
-      const existing = await this.#row(type, documentId, locale, 'published');
+      const existing = await this.#row(type, documentId, locale, 'published', { lock: true });
       const [published] = existing
         ? await this.#db.current
             .update(this.#t.entries)
@@ -416,13 +416,13 @@ export class EntryService {
       const snapshot = await this.#schema.snapshot();
       const type = this.#draftType(snapshot, apiId);
       const locale = this.#locale(type, options.locale);
-      const published = await this.#row(type, documentId, locale, 'published');
+      const published = await this.#row(type, documentId, locale, 'published', { lock: true });
       if (published === undefined)
         throw new NotFoundError(
           `"${apiId}" entry "${documentId}"${localeSuffix(locale)} is not published.`,
         );
       await this.#db.current.delete(this.#t.entries).where(eq(this.#t.entries.id, published.id));
-      const draft = await this.#row(type, documentId, locale, 'draft');
+      const draft = await this.#row(type, documentId, locale, 'draft', { lock: true });
       if (draft === undefined)
         throw new ModuleError(`Published entry "${documentId}" has no draft.`);
       const [updated] = await this.#db.current
@@ -445,11 +445,11 @@ export class EntryService {
       const snapshot = await this.#schema.snapshot();
       const type = this.#draftType(snapshot, apiId);
       const locale = this.#locale(type, options.locale);
-      const published = await this.#row(type, documentId, locale, 'published');
+      const published = await this.#row(type, documentId, locale, 'published', { lock: true });
       if (published === undefined || published.publishedAt === null) {
         throw new ConflictError('Only published entries have a version to go back to.');
       }
-      const draft = await this.#row(type, documentId, locale, 'draft');
+      const draft = await this.#row(type, documentId, locale, 'draft', { lock: true });
       if (draft === undefined)
         throw new ModuleError(`Published entry "${documentId}" has no draft.`);
       const [updated] = await this.#db.current
@@ -497,15 +497,20 @@ export class EntryService {
         .where(and(eq(references.kind, kind), eq(references.targetId, targetId)));
       if (referencing.length === 0) return 0;
       const snapshot = await this.#schema.snapshot();
-      const rows = await this.#db.current
-        .select()
-        .from(entries)
-        .where(
-          inArray(
-            entries.id,
-            referencing.map((r) => r.entryId),
-          ),
-        );
+      // Locked in id order: concurrent cleanups (an entry and a media file deleted together) touch
+      // the same rows; each must see the other's committed result, and a fixed order avoids deadlocks.
+      const rows = await this.#db.forUpdate(
+        this.#db.current
+          .select()
+          .from(entries)
+          .where(
+            inArray(
+              entries.id,
+              referencing.map((r) => r.entryId),
+            ),
+          )
+          .orderBy(entries.id),
+      );
       const ids = new Set([targetId]);
       for (const row of rows) {
         const type = snapshot.byId(row.typeId);
@@ -757,14 +762,21 @@ export class EntryService {
     return new Map(rows.map((row) => [row.id, toPublicMedia(row)]));
   }
 
+  /**
+   * One version of a document. Write paths pass `lock: true`: the row is read `FOR UPDATE`, so a
+   * concurrent writer of the same row (another editor, a reference cleanup) waits and then reads
+   * the committed result instead of overwriting it (no lost updates on PostgreSQL; SQLite already
+   * serializes writers).
+   */
   async #row(
     type: CompiledType,
     documentId: string,
     locale: string,
     status: EntryStatus,
+    options: { lock?: boolean } = {},
   ): Promise<EntryRow | undefined> {
     const { entries } = this.#t;
-    const [row] = await this.#db.current
+    const query = this.#db.current
       .select()
       .from(entries)
       .where(
@@ -776,6 +788,7 @@ export class EntryService {
         ),
       )
       .limit(1);
+    const [row] = options.lock ? await this.#db.forUpdate(query) : await query;
     return row;
   }
 

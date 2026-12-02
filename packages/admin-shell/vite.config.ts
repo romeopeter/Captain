@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -30,7 +31,10 @@ export default defineConfig(({ command }) => ({
     // Real Captain servers (CMS-only, commerce-only, full 2cMS) boot once in Node, outside jsdom;
     // the UI under test talks to them over HTTP exactly as it does in production.
     globalSetup: ['test/global-setup.ts'],
-    testTimeout: 30_000,
+    // Full UI workflows against real servers; generous for runs alongside the whole monorepo's tests.
+    testTimeout: 60_000,
+    // Turborepo runs all packages' tests at once: see TEST_WORKERS in vitest.shared.ts.
+    maxWorkers: Math.max(2, Math.floor(availableParallelism() / 4)),
     hookTimeout: 60_000,
   },
   ssr: { resolve: { conditions: ['@cpt/source', 'node', 'development|production'] } },

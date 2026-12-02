@@ -1,0 +1,42 @@
+# Fly.io: run from the repository root
+#   fly launch --no-deploy --copy-config --config deploy/fly.toml   (pick a unique app name)
+#   fly secrets set CPT_JWT_SECRET=$(openssl rand -base64 48) --config deploy/fly.toml
+#   fly volumes create captain_data --size 1 --config deploy/fly.toml
+#   fly deploy --config deploy/fly.toml
+#
+# SQLite on the volume suits a single machine. To scale out: `fly postgres create` + `fly postgres
+# attach` (sets DATABASE_URL), Upstash Redis via `fly redis create` (set REDIS_URL, CPT_EVENTS=bullmq)
+# and object storage (CPT_STORAGE=r2 or s3; Tigris works with the s3 driver).
+app = "captain"
+primary_region = "lhr"
+kill_signal = "SIGTERM"
+kill_timeout = "30s"
+
+[env]
+  PORT = "9000"
+  CPT_PRESET = "full-2cms"
+  LOG_LEVEL = "info"
+  # CPT_PUBLIC_URL = "https://captain.fly.dev"
+
+[http_service]
+  internal_port = 9000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[[mounts]]
+  source = "captain_data"
+  destination = "/data"
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1

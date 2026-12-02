@@ -343,6 +343,20 @@ describe.each(testDatabaseTargets())('content entries on $name', (target) => {
     expect((await h.entries.get('article', article.id)).gallery).toEqual([]);
   });
 
+  it('never loses concurrent partial updates of the same entry', async () => {
+    // Each update reads the stored document and merges its fields in. Without a row lock, two
+    // writers on separate PostgreSQL connections both read the old document and the second write
+    // silently drops the first one's field (SQLite and PGlite serialize writers and hide this).
+    const entry = await h.entries.create('article', { title: 'Concurrent', views: 0 });
+    await Promise.all([
+      h.entries.update('article', entry.id, { title: 'Renamed' }),
+      h.entries.update('article', entry.id, { views: 7 }),
+      h.entries.update('article', entry.id, { category: 'guide' }),
+    ]);
+    const stored = await h.entries.get('article', entry.id, { status: 'draft', authorized: true });
+    expect(stored).toMatchObject({ title: 'Renamed', views: 7, category: 'guide' });
+  });
+
   it('validates nested blocks and keeps their ids stable across edits', async () => {
     const invalid = await rejection(
       h.entries.create('article', { title: 'Blocks', blocks: [{ __component: 'blocks.unknown' }] }),

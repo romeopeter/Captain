@@ -7,7 +7,7 @@
   "type": "module",
   "packageManager": "npm@10.9.3",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.18.0"
   },
   "workspaces": [
     "packages/*",
@@ -20,7 +20,9 @@
     "test": "turbo run test",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "verify": "turbo run typecheck build test && biome check ."
+    "verify": "turbo run typecheck build && turbo run test && biome check .",
+    "seed": "npm run seed -w @cpt/starter --",
+    "start": "npm run start -w @cpt/starter"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

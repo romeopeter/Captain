@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, build, test (SQLite, PGlite, PostgreSQL 17, Redis 7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cpt
+          POSTGRES_PASSWORD: cpt
+          POSTGRES_DB: cpt
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cpt -d cpt"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CPT_TEST_POSTGRES_URL: postgres://cpt:cpt@localhost:5432/cpt
+      CPT_TEST_REDIS_URL: redis://localhost:6379
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx biome ci .
+      - run: npx turbo run typecheck build
+      # Tests after the build, with bounded parallelism: each package's Vitest already uses several workers.
+      - run: npx turbo run test --concurrency=3
+
+  docker:
+    name: Docker image builds and serves the API and admin
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t captain:ci .
+      - name: Smoke test the image
+        run: |
+          docker run -d --name captain -p 9000:9000 \
+            -e CPT_JWT_SECRET=ci-only-secret-0123456789abcdefghijklmnopqrstuvwxyz \
+            -e CPT_PUBLIC_URL=http://localhost:9000 captain:ci
+          for i in $(seq 1 60); do curl -fsS http://localhost:9000/health/live && break; sleep 1; done
+          curl -fsS http://localhost:9000/health | tee health.json
+          grep -q '"status":"ok"' health.json
+          grep -q 'bridge-2cms' health.json
+          curl -fsS -o /dev/null -w "admin: %{http_code}\n" http://localhost:9000/app/
+          curl -fsS http://localhost:9000/admin/auth/status
+          docker inspect --format '{{.State.Health.Status}}' captain
+      - name: Logs
+        if: always()
+        run: docker logs captain || true

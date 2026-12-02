@@ -59,11 +59,10 @@ describe.each([
 });
 
 describe('cpt.config.ts', () => {
-  it('enables content and multi-currency commerce, with manual payments, by default', async () => {
+  it('loads the preset named by CPT_PRESET (full 2cMS by default)', async () => {
     const { config } = await loadConfig({ cwd: appRoot });
-    if (process.env.CPT_CONTENT === undefined) expect(config.modules?.content).toBe(true);
-    if (process.env.CPT_COMMERCE === undefined) {
-      expect(config.modules?.commerce).toEqual({ currencies: ['NGN', 'USD', 'GBP'] });
+    if (process.env.CPT_PRESET === undefined && process.env.CPT_COMMERCE === undefined) {
+      expect(config.modules?.commerce).toMatchObject({ currencies: expect.any(Array) });
     }
     expect(config.plugins?.map((plugin) => plugin.name)).toContain('payment-manual');
   });

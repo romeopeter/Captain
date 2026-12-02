@@ -1,0 +1,62 @@
+# Production-style stack: Captain + PostgreSQL + Redis on one host.
+#
+#   export CPT_JWT_SECRET=$(openssl rand -base64 48) POSTGRES_PASSWORD=$(openssl rand -hex 24)
+#   docker compose -f deploy/docker-compose.yml up -d --build
+#   open http://localhost:9000/app   (create the first administrator)
+#
+# For a CMS-only or commerce-only install set CPT_PRESET. Put a TLS proxy (Caddy, Traefik, nginx)
+# in front and set CPT_PUBLIC_URL to the public https:// address.
+services:
+  captain:
+    build:
+      context: ..
+    restart: unless-stopped
+    environment:
+      CPT_PRESET: ${CPT_PRESET:-full-2cms}
+      CPT_JWT_SECRET: ${CPT_JWT_SECRET:?Set CPT_JWT_SECRET (openssl rand -base64 48)}
+      CPT_PUBLIC_URL: ${CPT_PUBLIC_URL:-http://localhost:9000}
+      DATABASE_URL: postgres://captain:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/captain
+      CPT_EVENTS: bullmq
+      REDIS_URL: redis://redis:6379
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "9000:9000"
+    volumes:
+      - captain-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: captain
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: captain
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U captain -d captain"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  captain-data:
+  postgres-data:
+  redis-data:

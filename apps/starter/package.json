@@ -5,10 +5,14 @@
   "description": "Captain starter application",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.18.0"
   },
   "scripts": {
     "dev": "tsx watch --conditions=@cpt/source scripts/cpt.ts start | pino-pretty",
+    "dev:cms": "tsx watch --conditions=@cpt/source scripts/cpt.ts start --preset cms-only | pino-pretty",
+    "dev:commerce": "tsx watch --conditions=@cpt/source scripts/cpt.ts start --preset commerce-only | pino-pretty",
+    "dev:full": "tsx watch --conditions=@cpt/source scripts/cpt.ts start --preset full-2cms | pino-pretty",
+    "seed": "tsx --conditions=@cpt/source scripts/seed.ts",
     "start": "cpt start",
     "migrate": "tsx --conditions=@cpt/source scripts/cpt.ts migrate",
     "cpt": "tsx --conditions=@cpt/source scripts/cpt.ts",
@@ -16,13 +20,17 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1183.0",
     "@cpt/admin-shell": "*",
     "@cpt/bridge-2cms": "*",
     "@cpt/commerce": "*",
     "@cpt/content": "*",
     "@cpt/core": "*",
     "@cpt/payment-manual": "*",
-    "@cpt/payment-paystack": "*"
+    "@cpt/payment-paystack": "*",
+    "bullmq": "^6.7.10",
+    "cloudinary": "^2.11.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "pino-pretty": "^13.2.0",

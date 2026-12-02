@@ -1,19 +1,5 @@
 import { describe, expect, inject, it } from 'vitest';
-import { renderAdmin, screen, waitFor, within } from './render';
-import { ADMIN } from './shared';
-
-async function api<T>(base: string, path: string): Promise<T> {
-  const login = (await (
-    await fetch(`${base}/admin/auth/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(ADMIN),
-    })
-  ).json()) as { token: string };
-  return (await (
-    await fetch(`${base}${path}`, { headers: { authorization: `Bearer ${login.token}` } })
-  ).json()) as T;
-}
+import { apiGet as api, renderAdmin, screen, waitFor, within } from './render';
 
 describe('content views', () => {
   it('lists entries and edits one with dynamic-zone blocks, then publishes it', async () => {

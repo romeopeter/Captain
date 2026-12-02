@@ -1,0 +1,33 @@
+# systemd unit for a VPS install (see README "Deployment > VPS").
+#   sudo cp deploy/vps/captain.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now captain
+[Unit]
+Description=Captain (headless content & commerce)
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=captain
+Group=captain
+WorkingDirectory=/opt/captain/apps/starter
+EnvironmentFile=/etc/captain/captain.env
+ExecStart=/usr/bin/node /opt/captain/packages/core/dist/bin.js start
+Restart=on-failure
+RestartSec=5
+# SIGTERM drains in-flight events and closes the database before exiting.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Hardening: read-only system, writable data directory only.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/captain
+
+[Install]
+WantedBy=multi-user.target
