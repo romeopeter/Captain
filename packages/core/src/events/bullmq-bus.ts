@@ -1,6 +1,7 @@
 import type { Job, Queue, Worker } from 'bullmq';
 import { optionalImport } from '../db/drivers/optional-import.js';
 import { newId } from '../db/ids.js';
+import { ConfigError } from '../kernel/errors.js';
 import type { Logger } from '../kernel/logger.js';
 import type {
   AnyEventHandler,
@@ -18,6 +19,8 @@ export interface BullMQEventBusOptions {
   concurrency: number;
   attempts: number;
   backoffMs: number;
+  /** How long startup waits for Redis before failing (default 10 s). */
+  connectTimeoutMs?: number;
 }
 
 interface JobData {
@@ -30,6 +33,17 @@ interface Subscription {
   handler: AnyEventHandler;
 }
 
+/** `redis://user:secret@host` -> `redis://user:***@host`, for error messages and logs. */
+function redact(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.password) parsed.password = '***';
+    return parsed.toString();
+  } catch {
+    return 'the configured REDIS_URL';
+  }
+}
+
 /**
  * Durable, multi-instance event bus on Redis via BullMQ.
  *
@@ -38,13 +52,48 @@ interface Subscription {
  * link-cascade handler to run twice. Jobs are consumed by whichever instance is free (competing
  * consumers), which is correct because every instance of the monolith registers the same
  * subscribers under the same stable ids.
+ *
+ * The Redis client is created here from the URL (BullMQ 6 needs `ioredis` installed and takes the
+ * client as its connection; a bare `url` option would be ignored and silently mean localhost).
+ * Startup fails fast with a clear error when Redis is unreachable, instead of waiting forever.
  */
 export async function createBullMQEventBus(
   options: BullMQEventBusOptions,
   logger: Logger,
 ): Promise<EventBus> {
-  const bullmq = await optionalImport(() => import('bullmq'), 'bullmq', 'events.driver "bullmq"');
-  const connection = { url: options.redisUrl, maxRetriesPerRequest: null };
+  const purpose = 'events.driver "bullmq"';
+  const bullmq = await optionalImport(() => import('bullmq'), 'bullmq', purpose);
+  const { Redis } = await optionalImport(() => import('ioredis'), 'ioredis', purpose);
+  // Workers issue blocking commands: BullMQ requires maxRetriesPerRequest = null.
+  const connection = new Redis(options.redisUrl, { maxRetriesPerRequest: null, lazyConnect: true });
+  let reported = false;
+  connection.on('error', (error: Error) => {
+    if (reported) return;
+    reported = true;
+    logger.warn({ err: error, redis: redact(options.redisUrl) }, 'Redis connection error');
+  });
+
+  const timeoutMs = options.connectTimeoutMs ?? 10_000;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      connection.connect().then(() => connection.ping()),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs} ms`)), timeoutMs);
+      }),
+    ]);
+  } catch (error) {
+    connection.disconnect();
+    throw new ConfigError(
+      `Could not reach Redis at ${redact(options.redisUrl)} (events.driver "bullmq"): ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  reported = false;
+
   const queue: Queue<JobData> = new bullmq.Queue<JobData>(options.queueName, {
     connection,
     defaultJobOptions: {
@@ -59,7 +108,9 @@ export async function createBullMQEventBus(
       connection,
       concurrency: options.concurrency,
     });
-  return new BullMQEventBus(queue, createWorker, logger);
+  return new BullMQEventBus(queue, createWorker, logger, async () => {
+    await connection.quit();
+  });
 }
 
 class BullMQEventBus implements EventBus {
@@ -70,6 +121,7 @@ class BullMQEventBus implements EventBus {
   readonly #subscriptions = new Map<string, Subscription>();
   readonly #byEvent = new Map<string, Subscription[]>();
   readonly #any: Subscription[] = [];
+  readonly #disconnect: () => Promise<void>;
   #worker: Worker<JobData> | undefined;
   #counter = 0;
 
@@ -77,10 +129,12 @@ class BullMQEventBus implements EventBus {
     queue: Queue<JobData>,
     createWorker: (process: (job: Job<JobData>) => Promise<void>) => Worker<JobData>,
     logger: Logger,
+    disconnect: () => Promise<void>,
   ) {
     this.#queue = queue;
     this.#createWorker = createWorker;
     this.#logger = logger;
+    this.#disconnect = disconnect;
   }
 
   async emit<N extends EventName>(name: N, payload: CptEventMap[N]): Promise<void> {
@@ -161,12 +215,19 @@ class BullMQEventBus implements EventBus {
     await worker.waitUntilReady();
   }
 
-  async drain(): Promise<void> {
+  /** Waits until no job is waiting, active or scheduled for retry (bounded: never hangs forever). */
+  async drain(timeoutMs = 30_000): Promise<void> {
     if (this.#worker === undefined) return;
+    const deadline = Date.now() + timeoutMs;
     for (;;) {
       const counts = await this.#queue.getJobCounts('waiting', 'active', 'delayed', 'prioritized');
       const pending = Object.values(counts).reduce((sum, value) => sum + value, 0);
       if (pending === 0) return;
+      if (Date.now() > deadline) {
+        throw new Error(
+          `The event queue did not drain within ${timeoutMs} ms: ${JSON.stringify(counts)}.`,
+        );
+      }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
@@ -174,6 +235,7 @@ class BullMQEventBus implements EventBus {
   async close(): Promise<void> {
     await this.#worker?.close();
     await this.#queue.close();
+    await this.#disconnect();
   }
 
   #register(id: string, handler: AnyEventHandler): Subscription {

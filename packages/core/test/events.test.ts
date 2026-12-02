@@ -149,12 +149,35 @@ describe.skipIf(redisUrl === undefined || redisUrl === '')(
         { id: 'test.flaky' },
       );
       bus.on('role.created', stable, { id: 'test.stable' });
-      await bus.start();
-      await bus.emit('role.created', { id: 'role_1', name: 'editor' });
-      await bus.drain();
-      expect(flakyCalls).toBe(2);
-      expect(stable).toHaveBeenCalledOnce();
-      await bus.close();
+      try {
+        await bus.start();
+        await bus.emit('role.created', { id: 'role_1', name: 'editor' });
+        await bus.drain();
+        expect(flakyCalls).toBe(2);
+        expect(stable).toHaveBeenCalledOnce();
+      } finally {
+        await bus.close();
+      }
     });
   },
 );
+
+describe('BullMQ event bus startup', () => {
+  it('fails fast with a clear error when Redis is unreachable', async () => {
+    const started = Date.now();
+    await expect(
+      createBullMQEventBus(
+        {
+          redisUrl: 'redis://user:hunter2@127.0.0.1:6399',
+          queueName: 'cpt-unreachable',
+          concurrency: 1,
+          attempts: 1,
+          backoffMs: 10,
+          connectTimeoutMs: 2_000,
+        },
+        silentLogger,
+      ),
+    ).rejects.toThrow(/Could not reach Redis at redis:\/\/user:\*\*\*@127\.0\.0\.1:6399/);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+});
