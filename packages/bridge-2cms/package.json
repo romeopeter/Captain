@@ -1,7 +1,7 @@
 {
   "name": "@cpt/bridge-2cms",
   "version": "0.1.0",
-  "description": "Auto-activated bridge linking Captain commerce products to rich content entries (implemented in Phase 4)",
+  "description": "Auto-activated bridge joining Captain commerce and content: product stories, ?expand=content, and the Product Picker field",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -21,12 +21,21 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "peerDependencies": {
-    "@cpt/core": "^0.1.0"
+    "@cpt/commerce": "^0.1.0",
+    "@cpt/content": "^0.1.0",
+    "@cpt/core": "^0.1.0",
+    "@hono/zod-openapi": "^1.6.3",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cpt/core": "*"
+    "@cpt/commerce": "*",
+    "@cpt/content": "*",
+    "@cpt/core": "*",
+    "sharp": "^0.35.6"
   }
 }

@@ -43,6 +43,14 @@ import {
 } from '../inputs.js';
 import type { CommerceOptions } from '../options.js';
 import { inChunks, loadMedia, slugify } from '../util.js';
+import { ProductExpansions } from './expansions.js';
+
+export interface StoreReadOptions {
+  currency: string;
+  /** Names of registered product expansions to apply (e.g. `content`). */
+  expand?: readonly string[] | undefined;
+  locale?: string | undefined;
+}
 
 export interface CatalogDeps {
   db: DatabaseManager;
@@ -81,6 +89,8 @@ export class CatalogService {
   readonly #core: CoreTables;
   readonly #events: EventBus;
   readonly #options: CommerceOptions;
+  /** `?expand=` handlers contributed by other modules (see ProductExpansions). */
+  readonly expansions = new ProductExpansions();
 
   constructor(deps: CatalogDeps) {
     this.#db = deps.db;
@@ -127,9 +137,10 @@ export class CatalogService {
   // ---- storefront reads -------------------------------------------------------------------------
 
   async listStore(
-    request: PageRequest & { currency: string; q?: string | undefined },
+    request: PageRequest & StoreReadOptions & { q?: string | undefined },
   ): Promise<Page<StoreProductDto>> {
     const currency = this.assertCurrency(request.currency);
+    this.expansions.assertKnown(request.expand ?? []);
     const { products } = this.#t;
     const conditions: (SQL | undefined)[] = [eq(products.status, 'published')];
     if (request.q !== undefined && request.q.trim() !== '') {
@@ -151,12 +162,38 @@ export class CatalogService {
         .offset(offsetOf(request)),
       this.#db.current.$count(products, where),
     ]);
-    return pageOf(await this.#hydrateStore(rows, currency), total, request);
+    const items = await this.expansions.apply(
+      await this.#hydrateStore(rows, currency),
+      request.expand ?? [],
+      {
+        currency,
+        locale: request.locale,
+      },
+    );
+    return pageOf(items, total, request);
+  }
+
+  /** Published products by id, priced in one currency (unknown or unpublished ids are absent). */
+  async storeByIds(
+    ids: readonly string[],
+    currency: string,
+  ): Promise<Map<string, StoreProductDto>> {
+    const code = this.assertCurrency(currency);
+    const { products } = this.#t;
+    const rows = await inChunks(ids, (chunk) =>
+      this.#db.current
+        .select()
+        .from(products)
+        .where(and(eq(products.status, 'published'), inArray(products.id, chunk))),
+    );
+    const dtos = await this.#hydrateStore(rows, code);
+    return new Map(dtos.map((dto) => [dto.id, dto]));
   }
 
   /** A published product by id or handle. */
-  async getStore(idOrHandle: string, currency: string): Promise<StoreProductDto> {
-    const code = this.assertCurrency(currency);
+  async getStore(idOrHandle: string, options: StoreReadOptions): Promise<StoreProductDto> {
+    const code = this.assertCurrency(options.currency);
+    this.expansions.assertKnown(options.expand ?? []);
     const { products } = this.#t;
     const [row] = await this.#db.current
       .select()
@@ -169,7 +206,14 @@ export class CatalogService {
       )
       .limit(1);
     if (row === undefined) throw new NotFoundError('Product not found.');
-    const [dto] = await this.#hydrateStore([row], code);
+    const [dto] = await this.expansions.apply(
+      await this.#hydrateStore([row], code),
+      options.expand ?? [],
+      {
+        currency: code,
+        locale: options.locale,
+      },
+    );
     return dto as StoreProductDto;
   }
 

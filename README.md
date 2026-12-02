@@ -12,7 +12,7 @@ Captain is a headless, event-driven modular monolith. One kernel, three products
 
 A disabled module contributes **nothing** to the running process: its package is never loaded, its tables are never migrated, its routes never mount, and its admin UI entries never appear.
 
-> **Status: Phase 3 of 6 complete.** The kernel (`@cpt/core`), the headless CMS (`@cpt/content`) and the headless commerce engine (`@cpt/commerce`, with Paystack and manual payment plugins) are production-grade and tested on SQLite and PostgreSQL. The bridge ships its activation rule; its features land in Phase 4. See the [roadmap](#roadmap).
+> **Status: Phase 4 of 6 complete.** The kernel (`@cpt/core`), the headless CMS (`@cpt/content`), the headless commerce engine (`@cpt/commerce`, with Paystack and manual payment plugins), the 2cMS bridge (`@cpt/bridge-2cms`) and the typed client (`@cpt/sdk`) are production-grade and tested on SQLite and PostgreSQL. The admin UI comes in Phase 5. See the [roadmap](#roadmap).
 
 ## Quickstart
 
@@ -53,8 +53,8 @@ npm workspaces + Turborepo.
 | [`@cpt/commerce`](packages/commerce)                 | Opt-in headless commerce: products, multi-currency prices, inventory reservations, carts, discounts, checkout, orders, payment/fulfillment providers | 3 (done)        |
 | [`@cpt/payment-manual`](packages/payment-manual)     | Manual payments (bank transfer, cash on delivery)                                                                                                    | 3 (done)        |
 | [`@cpt/payment-paystack`](packages/payment-paystack) | Paystack payments (hosted checkout, verify, refunds, signed webhooks)                                                                                | 3 (done)        |
-| [`@cpt/bridge-2cms`](packages/bridge-2cms)           | Product to content linking; auto-activates with both                                                                                                 | 4               |
-| [`@cpt/sdk`](packages/sdk)                           | Typed storefront/content client                                                                                                                      | 4               |
+| [`@cpt/bridge-2cms`](packages/bridge-2cms)           | Auto-activates with both: product stories, `?expand=content`, Product Picker field                                                                   | 4 (done)        |
+| [`@cpt/sdk`](packages/sdk)                           | Zero-dependency typed client for the storefront and content APIs, with content type codegen (`cpt-sdk generate`)                                     | 4 (done)        |
 | [`@cpt/admin-shell`](packages/admin-shell)           | React + shadcn/ui admin                                                                                                                              | 5               |
 | [`apps/starter`](apps/starter)                       | Ready-to-run application                                                                                                                             | 1, presets in 6 |
 
@@ -142,6 +142,31 @@ See [`packages/content`](packages/content) for field types, permissions and quer
 
 Money is integer minor units (`150000` NGN = ₦1,500.00). See [`packages/commerce`](packages/commerce).
 
+### Content + commerce (Phase 4, `@cpt/bridge-2cms`, automatic when both are enabled)
+
+Every product gets a linked, localized **product story** (`/api/content/product-stories`), created on
+`product.created` and removed with the product. Storefront reads can include it in the same request,
+fetched with one SQL query per page:
+
+```bash
+curl "localhost:9000/store/products?currency=NGN&expand=content&locale=fr"
+```
+
+Content types can embed products with the **Product Picker** field (`type: 'product-picker'`), populated with live prices (`?populate=products&currency=USD`). See [`packages/bridge-2cms`](packages/bridge-2cms).
+
+### Typed client (`@cpt/sdk`)
+
+```ts
+import { createClient } from '@cpt/sdk';
+import type { ContentTypes } from './cpt-types'; // npx cpt-sdk generate --url http://localhost:9000 --out src/cpt-types.ts
+
+const cpt = createClient<ContentTypes>({ baseUrl: 'http://localhost:9000' });
+const { data } = await cpt.content.list('articles', { filter: { views: { gte: 10 } }, populate: ['author'] });
+const products = await cpt.store.products.list({ currency: 'NGN', expand: ['content'] });
+```
+
+See [`packages/sdk`](packages/sdk).
+
 Errors are RFC 9457 `application/problem+json`. Webhooks are signed: `X-CPT-Signature: t=<unix>,v1=<hex HMAC-SHA256>`; verify with `verifyWebhookSignature()` from `@cpt/core`.
 
 ## Roadmap
@@ -149,7 +174,7 @@ Errors are RFC 9457 `application/problem+json`. Webhooks are signed: `X-CPT-Sign
 1. **Monorepo & `@cpt/core` micro-kernel** (done)
 2. **`@cpt/content`: dynamic content types, field types, components & dynamic zones, i18n, draft/publish, generated REST API** (done)
 3. **`@cpt/commerce`: products, multi-currency pricing, inventory reservation, carts, checkout, orders, payment/fulfillment providers, Paystack & manual payments** (done)
-4. `@cpt/bridge-2cms` and `@cpt/sdk`
+4. **`@cpt/bridge-2cms` (product stories, `?expand=content`, Product Picker) and `@cpt/sdk` (typed client + codegen)** (done)
 5. `@cpt/admin-shell` (React 19, Vite, TanStack, Tailwind, shadcn/ui)
 6. Starter presets, cross-mode integration tests, deployment guides (Docker, Railway, Fly.io, VPS)
 

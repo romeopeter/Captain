@@ -73,17 +73,19 @@ describe.each(testDatabaseTargets())('commerce on $name', (target) => {
     });
 
     it('serves storefront prices per currency, with stock flags', async () => {
-      const ngn = await h.s.catalog.getStore('classic-tee', 'NGN');
+      const ngn = await h.s.catalog.getStore('classic-tee', { currency: 'NGN' });
       expect(ngn.priceRange).toEqual({ min: 1_500_000, max: 1_600_000, currency: 'NGN' });
-      const usd = await h.s.catalog.getStore(h.fixtures.teeId, 'usd');
+      const usd = await h.s.catalog.getStore(h.fixtures.teeId, { currency: 'usd' });
       expect(usd.variants.map((v) => v.price?.amount ?? null)).toEqual([2_000, null]);
       expect(usd.variants.every((v) => v.inStock)).toBe(true);
-      await expect(h.s.catalog.getStore('classic-tee', 'EUR')).rejects.toBeInstanceOf(
+      await expect(h.s.catalog.getStore('classic-tee', { currency: 'EUR' })).rejects.toBeInstanceOf(
         ValidationError,
       );
 
       const draft = await h.s.catalog.create({ title: 'Hidden', variants: [{ sku: 'HIDDEN' }] });
-      await expect(h.s.catalog.getStore(draft.handle, 'NGN')).rejects.toThrow('Product not found.');
+      await expect(h.s.catalog.getStore(draft.handle, { currency: 'NGN' })).rejects.toThrow(
+        'Product not found.',
+      );
       const page = await h.s.catalog.listStore({ currency: 'NGN', page: 1, pageSize: 50 });
       expect(page.items.map((p) => p.handle)).not.toContain('hidden');
     });

@@ -31,6 +31,8 @@ export interface ReadOptions {
   populate?: PopulateSpec | undefined;
   /** The caller may read drafts, private fields and non-public types. */
   authorized?: boolean | undefined;
+  /** Request query parameters handed to reference loaders (see LoadContext.query). */
+  query?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface ListOptions extends ReadOptions {
@@ -153,7 +155,7 @@ export class EntryService {
       rows,
       type,
       snapshot,
-      { locale, status, authorized },
+      { locale, status, authorized, query: options.query ?? {} },
       options.populate,
     );
     return {
@@ -183,7 +185,7 @@ export class EntryService {
       [row],
       type,
       snapshot,
-      { locale, status, authorized: options.authorized === true },
+      { locale, status, authorized: options.authorized === true, query: options.query ?? {} },
       options.populate,
     );
     return dto as EntryDto;

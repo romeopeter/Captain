@@ -181,10 +181,15 @@ export {
 export { COMMERCE_PERMISSIONS } from './permissions.js';
 export * from './providers/types.js';
 export { CartService, type CartView } from './services/carts.js';
-export { CatalogService } from './services/catalog.js';
+export { CatalogService, type StoreReadOptions } from './services/catalog.js';
 export { type CheckoutInput, type CheckoutResult, CheckoutService } from './services/checkout.js';
 export { CustomerService } from './services/customers.js';
 export { DiscountService } from './services/discounts.js';
+export {
+  type ProductExpander,
+  type ProductExpansionContext,
+  ProductExpansions,
+} from './services/expansions.js';
 export { type CommerceServices, createCommerceServices } from './services/index.js';
 export { type InventoryDto, InventoryService, type StockLine } from './services/inventory.js';
 export { OrderService } from './services/orders.js';

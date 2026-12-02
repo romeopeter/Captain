@@ -40,6 +40,11 @@ defineModule({
 });
 ```
 
+A field type that stores references declares a `references` kind (`extract`, `remove`, `validate`,
+and the `deletedEvent` that triggers cleanup); a loader for that kind
+(`content.entries.loaders.register(kind, loader)`) makes it populatable. Loaders receive the request's
+query string (`ctx.query`), e.g. `?currency=` for `@cpt/bridge-2cms`'s Product Picker.
+
 ## Schema API (Content-Type Builder)
 
 | Endpoint                                                                                       | Permission                     |

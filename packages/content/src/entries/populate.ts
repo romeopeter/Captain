@@ -11,6 +11,11 @@ export interface LoadContext {
   status: EntryStatus;
   /** Caller may read private fields and non-public types. */
   authorized: boolean;
+  /**
+   * The request's query parameters, for loaders that need context the content engine does not
+   * know about (e.g. the product loader reads `currency`).
+   */
+  query: Readonly<Record<string, string>>;
 }
 
 /** Loads referenced targets by id; missing or forbidden ids are simply absent from the map. */

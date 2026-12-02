@@ -1,8 +1,38 @@
 {
   "name": "@cpt/sdk",
   "version": "0.1.0",
-  "private": true,
-  "description": "End-to-end type-safe TypeScript client for Captain storefront and content APIs (implemented in Phase 4)",
+  "description": "Typed TypeScript client for Captain's storefront and content APIs, with content type generation",
   "license": "MIT",
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@cpt/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "cpt-sdk": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cpt/bridge-2cms": "*",
+    "@cpt/commerce": "*",
+    "@cpt/content": "*",
+    "@cpt/core": "*",
+    "@cpt/payment-manual": "*"
+  }
 }

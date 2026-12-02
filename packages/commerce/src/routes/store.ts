@@ -48,6 +48,26 @@ const CheckoutResultSchema = z
   .object({ order: OrderSchema, payment: PaymentSchema.nullable(), accessToken: z.string() })
   .openapi('CheckoutResult');
 
+const expansionQuery = {
+  expand: z.string().max(200).optional().openapi({
+    description: 'Comma-separated expansions contributed by other modules, e.g. `content`.',
+  }),
+  locale: z
+    .string()
+    .max(35)
+    .optional()
+    .openapi({ description: 'Locale for localized expansions.' }),
+};
+
+function splitList(value: string | undefined): string[] {
+  return value === undefined
+    ? []
+    : value
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part !== '');
+}
+
 /** Storefront API: `/store/products`, `/store/carts`, `/store/checkout`, `/store/orders`. */
 export function registerStoreRoutes(router: CptRouter, s: CommerceServices): void {
   router.openapi(
@@ -60,6 +80,7 @@ export function registerStoreRoutes(router: CptRouter, s: CommerceServices): voi
         query: paginationQuerySchema.extend({
           currency: currencyCode.optional(),
           q: z.string().max(200).optional(),
+          ...expansionQuery,
         }),
       },
       responses: {
@@ -73,6 +94,7 @@ export function registerStoreRoutes(router: CptRouter, s: CommerceServices): voi
         await s.catalog.listStore({
           ...query,
           currency: query.currency ?? s.options.defaultCurrency,
+          expand: splitList(query.expand),
         }),
         200,
       );
@@ -87,7 +109,7 @@ export function registerStoreRoutes(router: CptRouter, s: CommerceServices): voi
       summary: 'One published product, by handle or id',
       request: {
         params: z.object({ handle: z.string().openapi({ param: { name: 'handle', in: 'path' } }) }),
-        query: z.object({ currency: currencyCode.optional() }),
+        query: z.object({ currency: currencyCode.optional(), ...expansionQuery }),
       },
       responses: {
         200: jsonResponse(StoreProductSchema, 'The product'),
@@ -96,10 +118,11 @@ export function registerStoreRoutes(router: CptRouter, s: CommerceServices): voi
     }),
     async (c) =>
       c.json(
-        await s.catalog.getStore(
-          c.req.valid('param').handle,
-          c.req.valid('query').currency ?? s.options.defaultCurrency,
-        ),
+        await s.catalog.getStore(c.req.valid('param').handle, {
+          currency: c.req.valid('query').currency ?? s.options.defaultCurrency,
+          expand: splitList(c.req.valid('query').expand),
+          locale: c.req.valid('query').locale,
+        }),
         200,
       ),
   );

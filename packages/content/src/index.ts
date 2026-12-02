@@ -103,7 +103,12 @@ export {
   type EntryStatus,
 } from './db/schema.js';
 export { type EntryDto, formatEntry, type PublicationState } from './entries/format.js';
-export { type LoadContext, type ReferenceLoader, ReferenceLoaders } from './entries/populate.js';
+export {
+  type LoadContext,
+  populate,
+  type ReferenceLoader,
+  ReferenceLoaders,
+} from './entries/populate.js';
 export {
   type FilterSpec,
   type PopulateSpec,

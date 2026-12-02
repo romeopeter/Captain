@@ -113,6 +113,8 @@ export const StoreProductSchema = z
     priceRange: z
       .object({ min: z.number().int(), max: z.number().int(), currency: z.string() })
       .nullable(),
+    /** Present when `?expand=` was requested: one key per expansion (null when nothing applies). */
+    expanded: z.record(z.string(), z.unknown()).optional(),
   })
   .openapi('StoreProduct');
 

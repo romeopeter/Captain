@@ -32,16 +32,34 @@ When the module is disabled the kernel never loads it: no `commerce_*` tables, n
 
 ## Storefront API
 
-| Endpoint                                                                  |                                                            |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `GET /store/products?currency=&q=`, `GET /store/products/{handle}`        | Published catalogue priced in one currency                 |
-| `POST /store/carts`, `GET/PATCH /store/carts/{id}`                        | Carts (the id is the shopper's capability)                 |
-| `POST /store/carts/{id}/line-items`, `PATCH/DELETE …/line-items/{lineId}` | Items                                                      |
-| `POST/DELETE /store/carts/{id}/discounts`                                 | Discount code                                              |
-| `GET /store/carts/{id}/shipping-options`, `…/payment-providers`           | Checkout choices                                           |
-| `POST /store/checkout`                                                    | Place the order; returns `{ order, payment, accessToken }` |
-| `GET /store/orders/{id}`, `POST /store/orders/{id}/payment/verify`        | With header `x-order-token`                                |
-| `POST /store/payment-providers/{provider}/webhook`                        | Signed provider webhooks                                   |
+| Endpoint                                                                           |                                                            |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET /store/products?currency=&q=&expand=&locale=`, `GET /store/products/{handle}` | Published catalogue priced in one currency                 |
+| `POST /store/carts`, `GET/PATCH /store/carts/{id}`                                 | Carts (the id is the shopper's capability)                 |
+| `POST /store/carts/{id}/line-items`, `PATCH/DELETE …/line-items/{lineId}`          | Items                                                      |
+| `POST/DELETE /store/carts/{id}/discounts`                                          | Discount code                                              |
+| `GET /store/carts/{id}/shipping-options`, `…/payment-providers`                    | Checkout choices                                           |
+| `POST /store/checkout`                                                             | Place the order; returns `{ order, payment, accessToken }` |
+| `GET /store/orders/{id}`, `POST /store/orders/{id}/payment/verify`                 | With header `x-order-token`                                |
+| `POST /store/payment-providers/{provider}/webhook`                                 | Signed provider webhooks                                   |
+
+### Product expansions
+
+Other modules can attach data to storefront products without commerce knowing about them:
+
+```ts
+ctx.services
+  .resolve('commerce.catalog')
+  .expansions.register(
+    'reviews',
+    async (products, { currency, locale }) =>
+      new Map(/* productId -> data, one query for the page */),
+    'my-module',
+  );
+```
+
+`?expand=reviews` then adds `expanded.reviews` to every product (`null` when the map has no entry);
+unknown names are rejected with a 400. `@cpt/bridge-2cms` registers `content` this way.
 
 ## Admin API (`/admin/commerce`)
 

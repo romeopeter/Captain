@@ -240,6 +240,7 @@ export function registerContentApiRoutes(
           status: query.status,
           populate,
           authorized,
+          query: c.req.query(),
         });
         return c.json({ data }, 200);
       }
@@ -248,6 +249,7 @@ export function registerContentApiRoutes(
         status: query.status,
         populate,
         authorized,
+        query: c.req.query(),
         page: query.page,
         pageSize: query.pageSize,
         q: query.q,
@@ -403,6 +405,7 @@ export function registerContentApiRoutes(
         status: query.status,
         populate: parsePopulate(query.populate, type),
         authorized,
+        query: c.req.query(),
       });
       return c.json({ data }, 200);
     },
