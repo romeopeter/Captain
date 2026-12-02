@@ -79,6 +79,7 @@ export {
 // HTTP
 export { createRouter } from './http/app.js';
 export {
+  offsetOf,
   type Page,
   type PageRequest,
   pageOf,

@@ -12,7 +12,7 @@ Captain is a headless, event-driven modular monolith. One kernel, three products
 
 A disabled module contributes **nothing** to the running process: its package is never loaded, its tables are never migrated, its routes never mount, and its admin UI entries never appear.
 
-> **Status: Phase 2 of 6 complete.** The kernel (`@cpt/core`) and the headless CMS (`@cpt/content`) are production-grade and tested on SQLite and PostgreSQL. The commerce and bridge packages currently ship their module manifests (toggle + lifecycle wiring); their features land in Phases 3-4. See the [roadmap](#roadmap).
+> **Status: Phase 3 of 6 complete.** The kernel (`@cpt/core`), the headless CMS (`@cpt/content`) and the headless commerce engine (`@cpt/commerce`, with Paystack and manual payment plugins) are production-grade and tested on SQLite and PostgreSQL. The bridge ships its activation rule; its features land in Phase 4. See the [roadmap](#roadmap).
 
 ## Quickstart
 
@@ -46,15 +46,17 @@ CPT_CONTENT=false  npm run dev      # commerce only
 
 npm workspaces + Turborepo.
 
-| Package                                    | Purpose                                                                                                                                     | Phase           |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| [`@cpt/core`](packages/core)               | Micro-kernel: config, dual-dialect DB, typed events, auth/RBAC, link registry, media storage, webhooks, module lifecycle, HTTP/OpenAPI, CLI | 1 (done)        |
-| [`@cpt/content`](packages/content)         | Opt-in headless CMS: content types, components, dynamic zones, i18n, draft/publish, generated REST API                                      | 2 (done)        |
-| [`@cpt/commerce`](packages/commerce)       | Opt-in headless commerce                                                                                                                    | 3               |
-| [`@cpt/bridge-2cms`](packages/bridge-2cms) | Product to content linking; auto-activates with both                                                                                        | 4               |
-| [`@cpt/sdk`](packages/sdk)                 | Typed storefront/content client                                                                                                             | 4               |
-| [`@cpt/admin-shell`](packages/admin-shell) | React + shadcn/ui admin                                                                                                                     | 5               |
-| [`apps/starter`](apps/starter)             | Ready-to-run application                                                                                                                    | 1, presets in 6 |
+| Package                                              | Purpose                                                                                                                                              | Phase           |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| [`@cpt/core`](packages/core)                         | Micro-kernel: config, dual-dialect DB, typed events, auth/RBAC, link registry, media storage, webhooks, module lifecycle, HTTP/OpenAPI, CLI          | 1 (done)        |
+| [`@cpt/content`](packages/content)                   | Opt-in headless CMS: content types, components, dynamic zones, i18n, draft/publish, generated REST API                                               | 2 (done)        |
+| [`@cpt/commerce`](packages/commerce)                 | Opt-in headless commerce: products, multi-currency prices, inventory reservations, carts, discounts, checkout, orders, payment/fulfillment providers | 3 (done)        |
+| [`@cpt/payment-manual`](packages/payment-manual)     | Manual payments (bank transfer, cash on delivery)                                                                                                    | 3 (done)        |
+| [`@cpt/payment-paystack`](packages/payment-paystack) | Paystack payments (hosted checkout, verify, refunds, signed webhooks)                                                                                | 3 (done)        |
+| [`@cpt/bridge-2cms`](packages/bridge-2cms)           | Product to content linking; auto-activates with both                                                                                                 | 4               |
+| [`@cpt/sdk`](packages/sdk)                           | Typed storefront/content client                                                                                                                      | 4               |
+| [`@cpt/admin-shell`](packages/admin-shell)           | React + shadcn/ui admin                                                                                                                              | 5               |
+| [`apps/starter`](apps/starter)                       | Ready-to-run application                                                                                                                             | 1, presets in 6 |
 
 ```bash
 npm run build        # turbo: build every package (dependency order, cached)
@@ -84,14 +86,16 @@ export default defineConfig({
 
 Precedence: explicit config > environment variable > default.
 
-| Variable         | Default                       | Notes                                              |
-| ---------------- | ----------------------------- | -------------------------------------------------- |
-| `PORT` / `HOST`  | `9000` / `0.0.0.0`            |                                                    |
-| `CPT_PUBLIC_URL` | `http://localhost:$PORT`      | Used for absolute media URLs and OpenAPI servers   |
-| `DATABASE_URL`   | `file:./.cpt/captain.db`      | SQLite via libSQL; `postgres://...` for PostgreSQL |
-| `CPT_JWT_SECRET` | random per process (dev only) | **Required in production**, at least 32 characters |
-| `REDIS_URL`      | (none)                        | Required when `events.driver` is `bullmq`          |
-| `LOG_LEVEL`      | `info`                        | pino levels                                        |
+| Variable                       | Default                       | Notes                                                       |
+| ------------------------------ | ----------------------------- | ----------------------------------------------------------- |
+| `PORT` / `HOST`                | `9000` / `0.0.0.0`            |                                                             |
+| `CPT_PUBLIC_URL`               | `http://localhost:$PORT`      | Used for absolute media URLs and OpenAPI servers            |
+| `DATABASE_URL`                 | `file:./.cpt/captain.db`      | SQLite via libSQL; `postgres://...` for PostgreSQL          |
+| `CPT_JWT_SECRET`               | random per process (dev only) | **Required in production**, at least 32 characters          |
+| `REDIS_URL`                    | (none)                        | Required when `events.driver` is `bullmq`                   |
+| `LOG_LEVEL`                    | `info`                        | pino levels                                                 |
+| `PAYSTACK_SECRET_KEY`          | (none)                        | Enables Paystack in the starter (`sk_test_…` / `sk_live_…`) |
+| `CPT_CONTENT` / `CPT_COMMERCE` | `true`                        | Starter module toggles                                      |
 
 Optional infrastructure for production-like local runs: `docker compose up -d` (PostgreSQL 17 + Redis 7).
 
@@ -128,13 +132,23 @@ curl "localhost:9000/api/content/articles?filter[views][gte]=10&sort=title:asc&p
 
 See [`packages/content`](packages/content) for field types, permissions and query syntax.
 
+### Commerce API (Phase 3, when `modules.commerce` is enabled)
+
+| Area       | Endpoints                                                                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Storefront | `/store/products`, `/store/carts` (+ line items, discounts, shipping options, payment providers), `POST /store/checkout`, `/store/orders/{id}` (`x-order-token`)                                     |
+| Payments   | `POST /store/payment-providers/{provider}/webhook`, `POST /store/orders/{id}/payment/verify`                                                                                                         |
+| Admin      | `/admin/commerce/products`, `/variants`, `/inventory`, `/orders` (+ `cancel`, `capture`, `refund`, `fulfillments`, `ship`, `deliver`), `/customers`, `/discounts`, `/shipping-options`, `/providers` |
+
+Money is integer minor units (`150000` NGN = ₦1,500.00). See [`packages/commerce`](packages/commerce).
+
 Errors are RFC 9457 `application/problem+json`. Webhooks are signed: `X-CPT-Signature: t=<unix>,v1=<hex HMAC-SHA256>`; verify with `verifyWebhookSignature()` from `@cpt/core`.
 
 ## Roadmap
 
 1. **Monorepo & `@cpt/core` micro-kernel** (done)
 2. **`@cpt/content`: dynamic content types, field types, components & dynamic zones, i18n, draft/publish, generated REST API** (done)
-3. `@cpt/commerce`: products, multi-currency pricing, inventory reservation, carts, checkout, orders, payment/fulfilment providers
+3. **`@cpt/commerce`: products, multi-currency pricing, inventory reservation, carts, checkout, orders, payment/fulfillment providers, Paystack & manual payments** (done)
 4. `@cpt/bridge-2cms` and `@cpt/sdk`
 5. `@cpt/admin-shell` (React 19, Vite, TanStack, Tailwind, shadcn/ui)
 6. Starter presets, cross-mode integration tests, deployment guides (Docker, Railway, Fly.io, VPS)

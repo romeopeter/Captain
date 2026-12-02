@@ -27,6 +27,8 @@ export interface CptErrorOptions {
   title: string;
   cause?: unknown;
   issues?: ProblemIssue[];
+  /** Show `message` to clients. Defaults to true below 500 and false for server errors. */
+  expose?: boolean;
 }
 
 export class CptError extends Error {
@@ -34,6 +36,7 @@ export class CptError extends Error {
   readonly code: string;
   readonly title: string;
   readonly issues: ProblemIssue[] | undefined;
+  readonly #expose: boolean | undefined;
 
   constructor(message: string, options: CptErrorOptions) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
@@ -42,11 +45,12 @@ export class CptError extends Error {
     this.code = options.code;
     this.title = options.title;
     this.issues = options.issues;
+    this.#expose = options.expose;
   }
 
-  /** Server errors (5xx) never leak their message to clients. */
+  /** Server errors (5xx) do not show their message to clients unless explicitly marked safe. */
   get expose(): boolean {
-    return this.status < 500;
+    return this.#expose ?? this.status < 500;
   }
 
   toProblem(instance?: string): ProblemDetails {

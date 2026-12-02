@@ -40,6 +40,18 @@ describe.each([
       expect(tables.length > 0).toBe(contentOn);
       const permissions = t.captain.ctx.permissions.list().map((permission) => permission.key);
       expect(permissions.some((key) => key.startsWith('content.'))).toBe(contentOn);
+
+      // Phase 3 acceptance: the same holds for commerce, and its payment plugin follows it.
+      const commerceOn = active.includes('commerce');
+      expect((await t.request('/store/products')).status).toBe(commerceOn ? 200 : 404);
+      expect((await t.request('/store/checkout', { method: 'POST', json: {} })).status).toBe(
+        commerceOn ? 400 : 404,
+      );
+      const commerceTables = await t.captain.ctx.db.current.all<{ name: string }>(
+        sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'commerce_%'`,
+      );
+      expect(commerceTables.length > 0).toBe(commerceOn);
+      expect(permissions.some((key) => key.startsWith('commerce.'))).toBe(commerceOn);
     } finally {
       await t.cleanup();
     }
@@ -47,11 +59,12 @@ describe.each([
 });
 
 describe('cpt.config.ts', () => {
-  it('enables both modules by default', async () => {
+  it('enables content and multi-currency commerce, with manual payments, by default', async () => {
     const { config } = await loadConfig({ cwd: appRoot });
-    expect(config.modules).toMatchObject({
-      content: process.env.CPT_CONTENT === undefined ? true : expect.any(Boolean),
-      commerce: process.env.CPT_COMMERCE === undefined ? true : expect.any(Boolean),
-    });
+    if (process.env.CPT_CONTENT === undefined) expect(config.modules?.content).toBe(true);
+    if (process.env.CPT_COMMERCE === undefined) {
+      expect(config.modules?.commerce).toEqual({ currencies: ['NGN', 'USD', 'GBP'] });
+    }
+    expect(config.plugins?.map((plugin) => plugin.name)).toContain('payment-manual');
   });
 });

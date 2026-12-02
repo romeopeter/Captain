@@ -1,0 +1,35 @@
+{
+  "name": "@cpt/payment-paystack",
+  "version": "0.1.0",
+  "description": "Paystack payment provider for Captain commerce (hosted checkout, verification, refunds, signed webhooks)",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "exports": {
+    ".": {
+      "@cpt/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@cpt/commerce": "^0.1.0",
+    "@cpt/core": "^0.1.0"
+  },
+  "devDependencies": {
+    "@cpt/commerce": "*",
+    "@cpt/core": "*"
+  }
+}

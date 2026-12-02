@@ -19,7 +19,9 @@
     "@cpt/bridge-2cms": "*",
     "@cpt/commerce": "*",
     "@cpt/content": "*",
-    "@cpt/core": "*"
+    "@cpt/core": "*",
+    "@cpt/payment-manual": "*",
+    "@cpt/payment-paystack": "*"
   },
   "devDependencies": {
     "pino-pretty": "^13.2.0",
