@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '@cpt/core';
 import { createTestCaptain } from '@cpt/core/testing';
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 const appRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -28,6 +29,17 @@ describe.each([
       ).json()) as { modules: { name: string }[] };
       expect(manifest.modules.map((module) => module.name)).toEqual(active);
       expect((await t.request('/health')).status).toBe(200);
+
+      // Phase 2 acceptance: a disabled content module leaves no routes, tables or permissions.
+      const contentOn = active.includes('content');
+      expect((await t.request('/api/content/_locales')).status).toBe(contentOn ? 200 : 404);
+      expect((await t.request('/api/content/articles')).status).toBe(404);
+      const tables = await t.captain.ctx.db.current.all<{ name: string }>(
+        sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'content_%'`,
+      );
+      expect(tables.length > 0).toBe(contentOn);
+      const permissions = t.captain.ctx.permissions.list().map((permission) => permission.key);
+      expect(permissions.some((key) => key.startsWith('content.'))).toBe(contentOn);
     } finally {
       await t.cleanup();
     }

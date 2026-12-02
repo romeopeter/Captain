@@ -1,7 +1,7 @@
 {
   "name": "@cpt/content",
   "version": "0.1.0",
-  "description": "Opt-in headless CMS engine for Captain: dynamic content types, dynamic zones, i18n and draft/publish (implemented in Phase 2)",
+  "description": "Opt-in headless CMS engine for Captain: dynamic content types, components and dynamic zones, i18n and draft/publish",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -17,16 +17,29 @@
   },
   "files": [
     "dist",
-    "src"
+    "src",
+    "migrations"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate --config drizzle.sqlite.config.ts && drizzle-kit generate --config drizzle.pg.config.ts"
+  },
+  "dependencies": {
+    "sanitize-html": "^2.18.2"
   },
   "peerDependencies": {
-    "@cpt/core": "^0.1.0"
+    "@cpt/core": "^0.1.0",
+    "@hono/zod-openapi": "^1.6.3",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cpt/core": "*"
+    "@cpt/core": "*",
+    "@types/sanitize-html": "^2.16.2",
+    "drizzle-kit": "^0.31.11",
+    "sharp": "^0.35.6"
   }
 }

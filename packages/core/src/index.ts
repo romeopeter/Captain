@@ -132,7 +132,7 @@ export { createStorage } from './media/create-storage.js';
 export { type CloudinaryApiLike, createCloudinaryDriver } from './media/drivers/cloudinary.js';
 export { LocalStorageDriver } from './media/drivers/local.js';
 export { createS3Driver, type S3ClientLike, type S3DriverOptions } from './media/drivers/s3.js';
-export type { PublicMedia } from './media/dto.js';
+export { type PublicMedia, toPublicMedia } from './media/dto.js';
 export { type MediaKind, MediaService, type UploadInput } from './media/service.js';
 export type {
   ImageTransform,

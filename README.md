@@ -12,7 +12,7 @@ Captain is a headless, event-driven modular monolith. One kernel, three products
 
 A disabled module contributes **nothing** to the running process: its package is never loaded, its tables are never migrated, its routes never mount, and its admin UI entries never appear.
 
-> **Status: Phase 1 of 6 complete.** The kernel (`@cpt/core`) is production-grade and fully tested. The content, commerce and bridge packages currently ship their module manifests (toggle + lifecycle wiring); their features land in Phases 2-4. See the [roadmap](#roadmap).
+> **Status: Phase 2 of 6 complete.** The kernel (`@cpt/core`) and the headless CMS (`@cpt/content`) are production-grade and tested on SQLite and PostgreSQL. The commerce and bridge packages currently ship their module manifests (toggle + lifecycle wiring); their features land in Phases 3-4. See the [roadmap](#roadmap).
 
 ## Quickstart
 
@@ -49,7 +49,7 @@ npm workspaces + Turborepo.
 | Package                                    | Purpose                                                                                                                                     | Phase           |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | [`@cpt/core`](packages/core)               | Micro-kernel: config, dual-dialect DB, typed events, auth/RBAC, link registry, media storage, webhooks, module lifecycle, HTTP/OpenAPI, CLI | 1 (done)        |
-| [`@cpt/content`](packages/content)         | Opt-in headless CMS                                                                                                                         | 2               |
+| [`@cpt/content`](packages/content)         | Opt-in headless CMS: content types, components, dynamic zones, i18n, draft/publish, generated REST API                                      | 2 (done)        |
 | [`@cpt/commerce`](packages/commerce)       | Opt-in headless commerce                                                                                                                    | 3               |
 | [`@cpt/bridge-2cms`](packages/bridge-2cms) | Product to content linking; auto-activates with both                                                                                        | 4               |
 | [`@cpt/sdk`](packages/sdk)                 | Typed storefront/content client                                                                                                             | 4               |
@@ -114,12 +114,26 @@ npx cpt user:create --email ops@example.com --role super_admin   # password via 
 | Webhooks      | `/admin/webhooks`, `POST /admin/webhooks/{id}/rotate-secret`, `POST /admin/webhooks/{id}/test`         |
 | Links         | `GET /admin/links`, `GET /admin/links/definitions`                                                     |
 
+### Content API (Phase 2, when `modules.content` is enabled)
+
+| Area                 | Endpoints                                                                                                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Content-Type Builder | `/admin/content/types`, `/admin/content/components`, `GET /admin/content/field-types`                                                                                              |
+| Generated API        | `/api/content/{type}` and `/api/content/{type}/{id}`: list/filter/sort/search/populate, create, update, delete, `.../publish`, `.../unpublish`, `.../discard`, `.../localizations` |
+| Discovery            | `GET /api/content/_schema` (JSON Schema per type), `GET /api/content/_locales`                                                                                                     |
+
+```bash
+curl "localhost:9000/api/content/articles?filter[views][gte]=10&sort=title:asc&populate=author&locale=fr"
+```
+
+See [`packages/content`](packages/content) for field types, permissions and query syntax.
+
 Errors are RFC 9457 `application/problem+json`. Webhooks are signed: `X-CPT-Signature: t=<unix>,v1=<hex HMAC-SHA256>`; verify with `verifyWebhookSignature()` from `@cpt/core`.
 
 ## Roadmap
 
 1. **Monorepo & `@cpt/core` micro-kernel** (done)
-2. `@cpt/content`: content-type builder, field types, dynamic zones, i18n, draft/publish
+2. **`@cpt/content`: dynamic content types, field types, components & dynamic zones, i18n, draft/publish, generated REST API** (done)
 3. `@cpt/commerce`: products, multi-currency pricing, inventory reservation, carts, checkout, orders, payment/fulfilment providers
 4. `@cpt/bridge-2cms` and `@cpt/sdk`
 5. `@cpt/admin-shell` (React 19, Vite, TanStack, Tailwind, shadcn/ui)

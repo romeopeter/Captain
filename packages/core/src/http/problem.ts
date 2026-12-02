@@ -18,6 +18,7 @@ const DESCRIPTIONS = {
   401: 'Missing or invalid access token',
   403: 'Insufficient permissions',
   404: 'Resource not found',
+  405: 'Method not allowed for this resource',
   409: 'Conflict with the current state',
   413: 'Payload too large',
   415: 'Unsupported media type',
