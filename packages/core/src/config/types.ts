@@ -95,6 +95,13 @@ export interface ResolvedCptConfig {
   webhooks: Omit<ConfigSchemaOutput['webhooks'], 'allowPrivateNetworks'> & {
     allowPrivateNetworks: boolean;
   };
+  admin: {
+    enabled: boolean;
+    /** Mount path without a trailing slash, e.g. `/app`. */
+    path: string;
+    /** Absolute directory of the built admin, when configured explicitly. */
+    distDir: string | undefined;
+  };
   /** Normalized toggles: `false` = disabled, object = enabled with options. */
   modules: Record<string, false | Record<string, unknown>>;
   plugins: CptModule[];

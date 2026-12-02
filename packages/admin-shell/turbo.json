@@ -1,0 +1,21 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "src/**",
+        "public/**",
+        "index.html",
+        "vite.config.ts",
+        "package.json",
+        "tsconfig*.json"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "test": {
+      "inputs": ["src/**", "test/**", "vite.config.ts", "package.json"],
+      "outputs": []
+    }
+  }
+}

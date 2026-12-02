@@ -96,6 +96,9 @@ const ManifestSchema = z
   })
   .openapi('AdminManifest');
 
+/** `GET /admin/manifest`: what the admin shell renders. */
+export type AdminManifest = z.infer<typeof ManifestSchema>;
+
 const HealthSchema = z
   .object({
     status: z.enum(['ok', 'degraded']),

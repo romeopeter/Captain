@@ -16,6 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cpt/admin-shell": "*",
     "@cpt/bridge-2cms": "*",
     "@cpt/commerce": "*",
     "@cpt/content": "*",

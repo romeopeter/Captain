@@ -29,5 +29,23 @@
       "suspicious": { "noExplicitAny": "warn" }
     }
   },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "overrides": [
+    {
+      "includes": ["packages/admin-shell/**"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": {
+              "level": "error",
+              "options": {
+                "inputComponents": ["Switch", "Checkbox", "RadioGroupItem", "Input", "Textarea"]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "assist": { "actions": { "source": { "organizeImports": "on" } } }
 }

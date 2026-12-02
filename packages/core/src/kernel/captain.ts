@@ -12,6 +12,12 @@ import { createBullMQEventBus } from '../events/bullmq-bus.js';
 import { MemoryEventBus } from '../events/memory-bus.js';
 import { TransactionalEventBus } from '../events/transactional-bus.js';
 import type { EventBus } from '../events/types.js';
+import {
+  loadAdminAssets,
+  locateAdminDist,
+  registerAdminUi,
+  registerAdminUnavailable,
+} from '../http/admin-ui.js';
 import { createHttpApp, createRouter, finalizeHttpApp } from '../http/app.js';
 import {
   CORE_ADMIN_MANIFEST,
@@ -222,6 +228,14 @@ export async function createCaptain(
       app.route('/', router);
     }
     registerApiDocs(app, config);
+    if (config.admin.enabled) {
+      const dist = locateAdminDist({ distDir: config.admin.distDir, root: config.root });
+      const assets =
+        dist === undefined ? undefined : await loadAdminAssets(dist, config.admin.path);
+      if (assets !== undefined) registerAdminUi(app, config.admin.path, assets);
+      // Installed but not built: explain how to build it. Not installed at all: a headless install.
+      else if (dist !== undefined) registerAdminUnavailable(app, config.admin.path, logger);
+    }
     finalizeHttpApp(app);
 
     await events.start();

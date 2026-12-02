@@ -176,6 +176,30 @@ const webhooksSchema = z.strictObject({
   allowPrivateNetworks: z.boolean().optional(),
 });
 
+/** URL prefixes the API owns; the admin UI cannot be mounted on them. */
+const RESERVED_ADMIN_PATHS = ['/admin', '/api', '/store', '/health', '/uploads', '/docs'];
+
+const adminSchema = z.strictObject({
+  /** Serve the admin UI (default: true, when `@cpt/admin-shell` is installed). Env: CPT_ADMIN. */
+  enabled: z.boolean().optional(),
+  /** Where the admin UI is served. Env: CPT_ADMIN_PATH. */
+  path: z
+    .string()
+    .regex(/^\/[A-Za-z0-9/_-]*[A-Za-z0-9_-]$/, 'admin.path must look like "/app".')
+    .refine(
+      (path) =>
+        !RESERVED_ADMIN_PATHS.some(
+          (reserved) => path === reserved || path.startsWith(`${reserved}/`),
+        ),
+      {
+        message: `admin.path cannot be one of the API prefixes (${RESERVED_ADMIN_PATHS.join(', ')}).`,
+      },
+    )
+    .optional(),
+  /** Directory holding the built admin (index.html + assets). Defaults to `@cpt/admin-shell/dist`. */
+  distDir: z.string().min(1).optional(),
+});
+
 const moduleToggleSchema = z.union([z.boolean(), z.record(z.string(), z.unknown())]);
 
 export const configSchema = z.strictObject({
@@ -188,6 +212,7 @@ export const configSchema = z.strictObject({
   storage: storageSchema.prefault({ driver: 'local' }),
   media: mediaSchema.prefault({}),
   webhooks: webhooksSchema.prefault({}),
+  admin: adminSchema.prefault({}),
   modules: z
     .record(
       z

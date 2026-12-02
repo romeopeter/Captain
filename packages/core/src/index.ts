@@ -76,6 +76,12 @@ export {
   matchesEventPattern,
   type SubscribeOptions,
 } from './events/types.js';
+export {
+  ADMIN_SHELL_PACKAGE,
+  type AdminAssets,
+  loadAdminAssets,
+  locateAdminDist,
+} from './http/admin-ui.js';
 // HTTP
 export { createRouter } from './http/app.js';
 export {
@@ -87,6 +93,7 @@ export {
   paginationQuerySchema,
 } from './http/pagination.js';
 export { errorResponses, jsonBody, jsonResponse, ProblemSchema } from './http/problem.js';
+export type { AdminManifest } from './http/system-routes.js';
 export type { AppEnv, CptRouter } from './http/types.js';
 // Kernel
 export {
@@ -146,5 +153,6 @@ export type {
 export { CPT_VERSION } from './version.js';
 // Webhooks
 export { type DeliveryResult, WebhookDispatcher } from './webhooks/dispatcher.js';
+export type { PublicWebhook, PublicWebhookWithSecret } from './webhooks/dto.js';
 export { WebhookService } from './webhooks/service.js';
 export { signWebhookPayload, verifyWebhookSignature } from './webhooks/signature.js';

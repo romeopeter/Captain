@@ -12,7 +12,7 @@ Captain is a headless, event-driven modular monolith. One kernel, three products
 
 A disabled module contributes **nothing** to the running process: its package is never loaded, its tables are never migrated, its routes never mount, and its admin UI entries never appear.
 
-> **Status: Phase 4 of 6 complete.** The kernel (`@cpt/core`), the headless CMS (`@cpt/content`), the headless commerce engine (`@cpt/commerce`, with Paystack and manual payment plugins), the 2cMS bridge (`@cpt/bridge-2cms`) and the typed client (`@cpt/sdk`) are production-grade and tested on SQLite and PostgreSQL. The admin UI comes in Phase 5. See the [roadmap](#roadmap).
+> **Status: Phase 5 of 6 complete.** The kernel (`@cpt/core`), the headless CMS (`@cpt/content`), the headless commerce engine (`@cpt/commerce`, with Paystack and manual payment plugins), the 2cMS bridge (`@cpt/bridge-2cms`), the typed client (`@cpt/sdk`) and the adaptive admin (`@cpt/admin-shell`) are production-grade and tested on SQLite and PostgreSQL. See the [roadmap](#roadmap).
 
 ## Quickstart
 
@@ -20,10 +20,12 @@ Requirements: Node.js >= 22.12 (22.18+ recommended), npm 10+.
 
 ```bash
 npm install
-npm run dev                         # starts apps/starter on http://localhost:9000 (SQLite, zero config)
+npm run build -w @cpt/admin-shell   # build the admin once
+npm run dev                         # API on http://localhost:9000, admin on http://localhost:9000/app
+                                    # (plus the admin dev server with hot reload on :5173/app/)
 ```
 
-Then:
+Open http://localhost:9000/app and create the first administrator, or use the API directly:
 
 ```bash
 curl http://localhost:9000/health
@@ -55,7 +57,7 @@ npm workspaces + Turborepo.
 | [`@cpt/payment-paystack`](packages/payment-paystack) | Paystack payments (hosted checkout, verify, refunds, signed webhooks)                                                                                | 3 (done)        |
 | [`@cpt/bridge-2cms`](packages/bridge-2cms)           | Auto-activates with both: product stories, `?expand=content`, Product Picker field                                                                   | 4 (done)        |
 | [`@cpt/sdk`](packages/sdk)                           | Zero-dependency typed client for the storefront and content APIs, with content type codegen (`cpt-sdk generate`)                                     | 4 (done)        |
-| [`@cpt/admin-shell`](packages/admin-shell)           | React + shadcn/ui admin                                                                                                                              | 5               |
+| [`@cpt/admin-shell`](packages/admin-shell)           | React + shadcn/ui admin served at `/app`; navigation, pages, tabs and widgets follow the enabled modules                                             | 5 (done)        |
 | [`apps/starter`](apps/starter)                       | Ready-to-run application                                                                                                                             | 1, presets in 6 |
 
 ```bash
@@ -96,6 +98,7 @@ Precedence: explicit config > environment variable > default.
 | `LOG_LEVEL`                    | `info`                        | pino levels                                                 |
 | `PAYSTACK_SECRET_KEY`          | (none)                        | Enables Paystack in the starter (`sk_test_…` / `sk_live_…`) |
 | `CPT_CONTENT` / `CPT_COMMERCE` | `true`                        | Starter module toggles                                      |
+| `CPT_ADMIN` / `CPT_ADMIN_PATH` | `true` / `/app`               | Serve the admin UI, and where                               |
 
 Optional infrastructure for production-like local runs: `docker compose up -d` (PostgreSQL 17 + Redis 7).
 
@@ -142,6 +145,10 @@ See [`packages/content`](packages/content) for field types, permissions and quer
 
 Money is integer minor units (`150000` NGN = ₦1,500.00). See [`packages/commerce`](packages/commerce).
 
+### Admin (Phase 5, `@cpt/admin-shell`)
+
+Captain serves the admin at `/app`. It reads `GET /admin/manifest`, so its sidebar, pages, product tabs, dashboard widgets and field editors follow `cpt.config.ts`: turn commerce off and the Orders page, the Variants tab and the sales widget disappear; turn both modules on and the bridge's Story tab and Product Picker appear. See [`packages/admin-shell`](packages/admin-shell).
+
 ### Content + commerce (Phase 4, `@cpt/bridge-2cms`, automatic when both are enabled)
 
 Every product gets a linked, localized **product story** (`/api/content/product-stories`), created on
@@ -161,7 +168,10 @@ import { createClient } from '@cpt/sdk';
 import type { ContentTypes } from './cpt-types'; // npx cpt-sdk generate --url http://localhost:9000 --out src/cpt-types.ts
 
 const cpt = createClient<ContentTypes>({ baseUrl: 'http://localhost:9000' });
-const { data } = await cpt.content.list('articles', { filter: { views: { gte: 10 } }, populate: ['author'] });
+const { data } = await cpt.content.list('articles', {
+  filter: { views: { gte: 10 } },
+  populate: ['author'],
+});
 const products = await cpt.store.products.list({ currency: 'NGN', expand: ['content'] });
 ```
 
@@ -175,7 +185,7 @@ Errors are RFC 9457 `application/problem+json`. Webhooks are signed: `X-CPT-Sign
 2. **`@cpt/content`: dynamic content types, field types, components & dynamic zones, i18n, draft/publish, generated REST API** (done)
 3. **`@cpt/commerce`: products, multi-currency pricing, inventory reservation, carts, checkout, orders, payment/fulfillment providers, Paystack & manual payments** (done)
 4. **`@cpt/bridge-2cms` (product stories, `?expand=content`, Product Picker) and `@cpt/sdk` (typed client + codegen)** (done)
-5. `@cpt/admin-shell` (React 19, Vite, TanStack, Tailwind, shadcn/ui)
+5. **`@cpt/admin-shell`: adaptive React 19 + shadcn/ui admin (orders table, product sheets, content editor with Tiptap and dnd-kit blocks, Content-Type Builder, media library, ⌘K palette, UI slots)** (done)
 6. Starter presets, cross-mode integration tests, deployment guides (Docker, Railway, Fly.io, VPS)
 
 ## License

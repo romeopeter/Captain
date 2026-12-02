@@ -34,6 +34,8 @@ export interface ResolveConfigOptions {
  * | auth.jwtSecret        | CPT_JWT_SECRET       |
  * | events.redisUrl       | REDIS_URL            |
  * | logger.level          | LOG_LEVEL            |
+ * | admin.enabled         | CPT_ADMIN            |
+ * | admin.path            | CPT_ADMIN_PATH       |
  * | env                   | NODE_ENV             |
  */
 export function resolveConfig(
@@ -108,6 +110,31 @@ export function resolveConfig(
     storage = config.storage;
   }
 
+  // ---- admin UI ---------------------------------------------------------------------------------
+  const adminPath = config.admin.path ?? emptyToUndefined(env.CPT_ADMIN_PATH) ?? '/app';
+  if (config.admin.path === undefined && adminPath !== '/app') {
+    const checked = configSchema.shape.admin.safeParse({ path: adminPath });
+    if (!checked.success) {
+      throw new ConfigError(`CPT_ADMIN_PATH is invalid: ${checked.error.issues[0]?.message ?? ''}`);
+    }
+  }
+  const adminFlag = emptyToUndefined(env.CPT_ADMIN)?.trim().toLowerCase();
+  const admin = {
+    // Off by default in tests, so test suites never depend on whether the admin has been built.
+    enabled:
+      config.admin.enabled ??
+      (adminFlag === undefined
+        ? environment !== 'test'
+        : !['0', 'false', 'no', 'off'].includes(adminFlag)),
+    path: adminPath,
+    distDir:
+      config.admin.distDir === undefined
+        ? undefined
+        : isAbsolute(config.admin.distDir)
+          ? config.admin.distDir
+          : resolve(root, config.admin.distDir),
+  };
+
   // ---- modules ----------------------------------------------------------------------------------
   const modules: Record<string, false | Record<string, unknown>> = {};
   for (const [name, toggle] of Object.entries(config.modules)) {
@@ -132,6 +159,7 @@ export function resolveConfig(
       ...config.webhooks,
       allowPrivateNetworks: config.webhooks.allowPrivateNetworks ?? !isProduction,
     },
+    admin,
     modules,
     plugins: config.plugins,
     logger: { level: logLevel },
